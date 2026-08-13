@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}My Recommendations — SmartReco{% endblock %}
+{% block meta_description %}Your personalized AI-generated course recommendations based on your learning behavior.{% endblock %}
+
+{% block content %}
+<style>
+/* Modern Glassmorphism & Animations */
+.dynamic-bg {
+  background: linear-gradient(-45deg, var(--bg-default), #1a1b26, #2d2b55, #111116);
+  background-size: 400% 400%;
+  animation: gradientBG 15s ease infinite;
+  min-height: 100vh;
+  padding: 40px 0 80px;
+}
+@keyframes gradientBG {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.glass-panel {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+}
+.rec-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.narrative-text {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #e2e8f0;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.2);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: 4px;
+}
+.rec-product-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255,255,255,0.05);
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.rec-product-card:hover {
+  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 12px 24px rgba(0,0,0,0.3), 0 0 15px rgba(var(--accent-primary-rgb), 0.3);
+  border-color: rgba(var(--accent-primary-rgb), 0.5);
+}
+</style>
+
+<div class="dynamic-bg">
+<div class="container">
+  <div class="section-header" style="margin-bottom:28px;">
+    <div>
+      <div class="ai-badge" style="margin-bottom:8px;">✨ AI-Powered</div>
+      <h1 style="font-size:28px;font-weight:800;margin:0;">Your Recommendations</h1>
+      <p style="color:var(--text-muted);margin:6px 0 0;font-size:14px;">
+        Personalized based on your browsing and search behavior
+      </p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <form method="POST" action="/recommendations/refresh">
+        <button type="submit" class="btn btn-secondary" id="refresh-btn"
+                title="Force refresh recommendations">
+          🔄 Refresh
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Refreshing indicator -->
+  {% if is_refreshing %}
+  <div class="refreshing-banner" id="refreshing-banner">
+    <div class="spinner"></div>
+    <span>AI is generating fresh recommendations based on your recent activity…
+      <span style="color:var(--text-muted);">Reload in a few seconds.</span>
+    </span>
+  </div>
+  {% endif %}
+
+  <!-- Main recommendation -->
+  {% if recommendation %}
+  <div class="rec-card animate-in glass-panel" id="main-recommendation" style="padding: 30px; margin-bottom: 40px;">
+    <div class="rec-header" style="border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 20px; margin-bottom: 24px;">
+      <div class="rec-header-icon" style="font-size: 32px; background: rgba(255,255,255,0.1); padding: 12px; border-radius: 50%;">🧠</div>
+      <div>
+        <h2 style="font-size: 24px; font-weight: 800; background: -webkit-linear-gradient(45deg, #fff, var(--accent-primary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Curated for {{ current_user.full_name or current_user.email.split('@')[0] }}</h2>
+        <p style="color:var(--text-muted); font-size:13px;">Generated {{ recommendation.created_at.strftime('%B %d at %I:%M %p') }} UTC
+           · {{ recommendation.event_count_at_generation }} events analyzed
+           · <span title="{{ recommendation.trigger_reason }}" style="cursor:help; border-bottom:1px dotted var(--text-muted);">
+               ℹ️ trigger: {{ recommendation.trigger_reason.split(':')[0] }}
+             </span>
+        </p>
+      </div>
+    </div>
+
+    <div class="rec-body">
+      <!-- Admin Debug Panel -->
+      {% if current_user.role == 'admin' %}
+      <div style="background:rgba(0,0,0,0.3);border:1px dashed var(--accent-primary);border-radius:var(--radius-md);padding:16px;margin-bottom:28px;">
+        <h3 style="font-size:12px;font-weight:700;color:var(--accent-primary);text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;">Admin Debug: Agent Metrics</h3>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:12px;font-size:13px;color:var(--text-secondary);">
+          <div><strong style="color:var(--text-primary);">Trigger Reason:</strong> {{ recommendation.trigger_reason }}</div>
+          <div><strong style="color:var(--text-primary);">Events Analyzed:</strong> {{ recommendation.event_count_at_generation }}</div>
+          <div><strong style="color:var(--text-primary);">LLM API Calls:</strong> {{ recommendation.llm_calls_made }}</div>
+          <div><strong style="color:var(--text-primary);">Timestamp:</strong> {{ recommendation.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</div>
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Narrative -->
+      <div style="margin-bottom:40px;">
+        <h3 style="font-size:14px;font-weight:800;color:var(--text-muted);text-transform:uppercase;
+                   letter-spacing:1.5px;margin-bottom:16px; display:flex; align-items:center; gap:8px;">
+          <span style="display:inline-block; width:8px; height:8px; background:var(--accent-primary); border-radius:50%;"></span>
+          Your Learning Path
+        </h3>
+        <div class="narrative-text" id="rec-narrative">{{ recommendation.narrative }}</div>
+      </div>
+
+      <!-- Recommended Products -->
+      {% if recommendation.products_snapshot %}
+      <div>
+        <h3 style="font-size:14px;font-weight:800;color:var(--text-muted);text-transform:uppercase;
+                   letter-spacing:1.5px;margin-bottom:20px; display:flex; align-items:center; gap:8px;">
+          <span style="display:inline-block; width:8px; height:8px; background:var(--accent-primary); border-radius:50%;"></span>
+          Recommended Courses
+        </h3>
+        <div class="rec-products-grid" style="gap:24px;">
+          {% for product in recommendation.products_snapshot %}
+          <div class="rec-product-card animate-in glass-panel" id="rec-product-{{ loop.index }}" style="padding:20px; border-radius:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:12px;">
+              <div>
+                <div class="badge badge-category" style="margin-bottom:6px; font-weight:700;">{{ product.category }}</div>
+                <div class="badge badge-level {{ product.level | lower }}">{{ product.level }}</div>
+              </div>
+              <div style="text-align:right;">
+                <div style="color:var(--accent-gold);font-size:13px; font-weight:600;">★ {{ product.rating }}</div>
+                <div style="color:var(--accent-primary);font-weight:800;font-size:18px;">${{ "%.2f" | format(product.price) }}</div>
+              </div>
+            </div>
+
+            <h4 style="font-size:16px;font-weight:700;margin:0 0 8px;line-height:1.4; color:#fff;">
+              {{ product.title }}
+            </h4>
+            <p style="color:var(--text-muted);font-size:13px;margin:0 0 14px;">
+              👤 {{ product.instructor }} &nbsp;·&nbsp; ⏱ {{ product.duration_hours }}h
+            </p>
+            <p style="color:var(--text-secondary);font-size:14px;margin:0 0 20px;line-height:1.6; min-height: 44px;">
+              {{ product.description[:120] }}{% if product.description | length > 120 %}…{% endif %}
+            </p>
+
+            <a href="/products/{{ product.id }}"
+               data-rec-product-id="{{ product.id }}"
+               class="btn btn-primary btn-sm"
+               id="rec-cta-{{ loop.index }}"
+               style="width:100%;justify-content:center; padding:10px; font-weight:700; letter-spacing:0.5px;">View Course →</a>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Past recommendations history -->
+  {% if history %}
+  <div style="margin-top:48px;">
+    <h2 class="section-title" style="margin-bottom:16px;">Previous Recommendations</h2>
+    {% for rec in history %}
+    <div style="background:var(--bg-surface);border:1px solid var(--border);border-radius:var(--radius-md);
+                padding:16px;margin-bottom:12px;cursor:pointer;"
+         onclick="this.querySelector('.rec-history-body').style.display = this.querySelector('.rec-history-body').style.display === 'none' ? 'block' : 'none'">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-size:13px;font-weight:600;">
+          {{ rec.created_at.strftime('%B %d, %Y at %I:%M %p') }} UTC
+        </div>
+        <div style="font-size:12px;color:var(--text-muted);">{{ rec.event_count_at_generation }} events · {{ rec.products_snapshot | length }} courses</div>
+      </div>
+      <div class="rec-history-body" style="display:none;margin-top:12px;font-size:13px;color:var(--text-secondary);">
+        {{ rec.narrative[:300] }}{% if rec.narrative | length > 300 %}…{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% else %}
+  <!-- No recommendations yet -->
+  <div class="empty-state">
+    <div class="empty-icon">🧠</div>
+    <h3>No recommendations yet</h3>
+    <p>Browse and search some courses to let SmartReco AI learn your interests.</p>
+    <p style="font-size:12px;color:var(--text-muted);">Recommendations generate after you browse {{ 5 }} or more items.</p>
+    <a href="/" class="btn btn-primary" id="browse-cta">Browse Courses</a>
+  </div>
+  {% endif %}
+</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Track recommendation page view
+if (window.SmartReco) {
+  window.SmartReco.track('recommendation_view', { url: '/recommendations' });
+}
+
+// Auto-reload if refreshing
+{% if is_refreshing %}
+setTimeout(function() {
+  window.location.reload();
+}, 8000);
+{% endif %}
+</script>
+{% endblock %}

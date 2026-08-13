@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}{{ product.title }} — SmartReco{% endblock %}
+{% block meta_description %}{{ product.description[:160] }}{% endblock %}
+
+{% block product_context %}
+<script>window.__PRODUCT_ID__ = {{ product.id | string | tojson }};</script>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="product-detail">
+    <!-- Left: Product Info -->
+    <div>
+      <div style="margin-bottom:12px;">
+        <a href="/?category={{ product.category | urlencode }}"
+           class="badge badge-category" style="text-decoration:none;margin-right:8px;">
+          {{ product.category }}
+        </a>
+        <span class="badge badge-level {{ product.level | lower }}">{{ product.level }}</span>
+      </div>
+
+      <h1 style="font-size:28px;font-weight:800;margin:0 0 16px;line-height:1.3;">
+        {{ product.title }}
+      </h1>
+
+      <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:20px;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="color:var(--accent-gold);font-size:16px;">★</span>
+          <strong style="font-size:16px;">{{ product.rating }}</strong>
+          <span style="color:var(--text-muted);font-size:13px;">({{ product.enrollment_count | int }} students)</span>
+        </div>
+        <div style="color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
+          👤 {{ product.instructor }}
+        </div>
+        <div style="color:var(--text-secondary);display:flex;align-items:center;gap:6px;">
+          ⏱ {{ product.duration_hours }}h total
+        </div>
+      </div>
+
+      <img src="{{ product.image_url or 'https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?w=800' }}"
+           alt="{{ product.title }}"
+           class="product-detail-img"
+           id="product-hero-img"
+           onerror="this.src='https://images.unsplash.com/photo-1555949963-ff9fe0c870eb?w=800'">
+
+      <div style="margin-top:28px;">
+        <h2 style="font-size:16px;font-weight:700;margin-bottom:12px;">About This Course</h2>
+        <p style="color:var(--text-secondary);line-height:1.8;font-size:15px;">{{ product.description }}</p>
+      </div>
+
+      {% if product.tags %}
+      <div style="margin-top:20px;">
+        <h3 style="font-size:13px;font-weight:700;color:var(--text-muted);text-transform:uppercase;
+                   letter-spacing:0.8px;margin-bottom:10px;">Topics</h3>
+        <div class="tags-list">
+          {% for tag in product.tags %}
+          <span class="tag-chip">{{ tag }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Right: Purchase Sidebar -->
+    <div class="product-sidebar">
+      <div style="font-size:32px;font-weight:800;margin-bottom:4px;"
+           class="price">${{ "%.2f" | format(product.price) }}</div>
+      <p style="color:var(--text-muted);font-size:12px;margin-bottom:24px;">One-time purchase · Lifetime access</p>
+
+      <button class="btn btn-primary btn-full btn-lg" id="enroll-btn"
+              onclick="handleEnroll('{{ product.id }}')">Enroll Now</button>
+
+      <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);">
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--text-muted);">Category</span>
+            <span>{{ product.category }}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--text-muted);">Level</span>
+            <span>{{ product.level }}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--text-muted);">Duration</span>
+            <span>{{ product.duration_hours }}h</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--text-muted);">Students</span>
+            <span>{{ product.enrollment_count | int | string + '+' }}</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--text-muted);">Instructor</span>
+            <span>{{ product.instructor }}</span>
+          </div>
+        </div>
+      </div>
+
+      {% if current_user %}
+      <div style="margin-top:20px;padding:12px;background:rgba(99,102,241,0.08);border-radius:8px;
+                  border:1px solid rgba(99,102,241,0.15);">
+        <p style="margin:0;font-size:12px;color:#a5b4fc;text-align:center;">
+          ✨ <strong>SmartReco AI</strong> is learning your preferences to find similar courses.
+          <a href="/recommendations" style="color:#a5b4fc;text-decoration:underline;">View your picks →</a>
+        </p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function handleEnroll(productId) {
+  // Track add-to-cart event
+  if (window.SmartReco) {
+    window.SmartReco.track('add_to_cart', { product_id: productId });
+    window.SmartReco.flush();
+  }
+  showToast('Course added! Redirecting to checkout...', 'success');
+}
+</script>
+{% endblock %}

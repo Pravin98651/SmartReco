@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}Manage Products — SmartReco Admin{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top:32px;padding-bottom:60px;">
+  <div class="section-header" style="margin-bottom:28px;">
+    <div>
+      <h1 style="font-size:24px;font-weight:800;margin:0;">Product Catalog</h1>
+      <p style="color:var(--text-muted);margin:4px 0 0;font-size:13px;">
+        {{ products | length }} products · Dual-written to PostgreSQL + Qdrant
+      </p>
+    </div>
+    <button class="btn btn-primary" id="add-product-btn"
+            onclick="document.getElementById('add-modal').classList.add('open')">
+      + Add Course
+    </button>
+  </div>
+
+  <!-- Admin tools bar -->
+  <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+    <a href="/admin/vector-status" class="btn btn-secondary btn-sm" id="vector-status-btn">
+      🔵 Vector DB Status
+    </a>
+    <form method="POST" action="/admin/recommendations/sync-qdrant" style="display:inline;">
+      <button type="submit" class="btn btn-secondary btn-sm" id="sync-btn">
+        🔄 Sync Pending to Qdrant
+      </button>
+    </form>
+  </div>
+
+  <!-- Products Table -->
+  {% if pending_sync_count > 0 %}
+  <div class="sync-warning-banner" style="background:#fff3cd; color:#856404; padding:12px; border-radius:4px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center;">
+    <span>⚠️ <strong>{{ pending_sync_count }}</strong> product(s) pending vector sync</span>
+    <form method="POST" action="/admin/products/resync" style="margin:0;">
+      <button type="submit" class="btn btn-secondary btn-sm">Force Resync Now</button>
+    </form>
+  </div>
+  {% endif %}
+  
+  <div class="table-container">
+    <table>
+      <thead>
+        <tr>
+          <th>Title</th>
+          <th>Category</th>
+          <th>Level</th>
+          <th>Price</th>
+          <th>Rating</th>
+          <th>Qdrant</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for product in products %}
+        <tr id="product-row-{{ product.id }}">
+          <td>
+            <a href="/products/{{ product.id }}" style="color:var(--text-primary);font-weight:500;"
+               id="product-name-{{ product.id }}">
+              {{ product.title[:60] }}{% if product.title | length > 60 %}…{% endif %}
+            </a>
+          </td>
+          <td><span class="badge badge-category">{{ product.category }}</span></td>
+          <td><span class="badge badge-level {{ product.level | lower }}">{{ product.level }}</span></td>
+          <td style="font-weight:600;color:var(--accent-primary);">${{ "%.2f" | format(product.price) }}</td>
+          <td style="color:var(--accent-gold);">★ {{ product.rating }}</td>
+          <td>
+            {% if product.sync_pending %}
+            <span class="sync-pending">⚠ Pending</span>
+            {% else %}
+            <span style="color:var(--accent-green);font-size:12px;">✓ Synced</span>
+            {% endif %}
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-secondary btn-sm"
+                      id="edit-btn-{{ product.id }}"
+                      onclick="openEditModal({{ product | tojson }})">Edit</button>
+              <form method="POST" action="/admin/products/{{ product.id }}/delete"
+                    onsubmit="return confirm('Delete this course?')" style="display:inline;">
+                <button type="submit" class="btn btn-danger btn-sm"
+                        id="delete-btn-{{ product.id }}">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" style="text-align:center;padding:40px;color:var(--text-muted);">
+            No products yet. Add your first course!
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add Product Modal -->
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Add New Course</h2>
+      <button class="modal-close" onclick="document.getElementById('add-modal').classList.remove('open')">&times;</button>
+    </div>
+    <form method="POST" action="/admin/products/create" id="add-product-form">
+      <div class="form-group">
+        <label class="form-label">Title *</label>
+        <input type="text" name="title" class="form-control" required placeholder="Course title">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea name="description" class="form-control" rows="3" placeholder="Course description"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select name="category" class="form-control">
+            <option value="Machine Learning">Machine Learning</option>
+            <option value="Deep Learning">Deep Learning</option>
+            <option value="NLP">NLP</option>
+            <option value="Agentic AI">Agentic AI</option>
+            <option value="LLM Engineering">LLM Engineering</option>
+            <option value="MLOps">MLOps</option>
+            <option value="Data Science">Data Science</option>
+            <option value="Data Engineering">Data Engineering</option>
+            <option value="Computer Vision">Computer Vision</option>
+            <option value="Statistics">Statistics</option>
+            <option value="Generative AI">Generative AI</option>
+            <option value="Backend Engineering">Backend Engineering</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Level</label>
+          <select name="level" class="form-control">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Price ($)</label>
+          <input type="number" name="price" class="form-control" step="0.01" min="0" value="9.99">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Duration (hours)</label>
+          <input type="number" name="duration_hours" class="form-control" step="0.5" min="0" value="10">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rating (0-5)</label>
+          <input type="number" name="rating" class="form-control" step="0.1" min="0" max="5" value="4.5">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Instructor</label>
+        <input type="text" name="instructor" class="form-control" placeholder="Instructor name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tags (comma-separated)</label>
+        <input type="text" name="tags" class="form-control" placeholder="python, machine-learning, deep-learning">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Image URL</label>
+        <input type="url" name="image_url" class="form-control" placeholder="https://...">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Enrollment Count</label>
+        <input type="number" name="enrollment_count" class="form-control" value="0" min="0">
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary"
+                onclick="document.getElementById('add-modal').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="submit-add">Add Course</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Product Modal -->
+<div class="modal-overlay" id="edit-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 class="modal-title">Edit Course</h2>
+      <button class="modal-close" onclick="document.getElementById('edit-modal').classList.remove('open')">&times;</button>
+    </div>
+    <form method="POST" id="edit-product-form">
+      <div class="form-group">
+        <label class="form-label">Title</label>
+        <input type="text" name="title" id="edit-title" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea name="description" id="edit-description" class="form-control" rows="3"></textarea>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <input type="text" name="category" id="edit-category" class="form-control">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Level</label>
+          <select name="level" id="edit-level" class="form-control">
+            <option value="Beginner">Beginner</option>
+            <option value="Intermediate">Intermediate</option>
+            <option value="Advanced">Advanced</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
+        <div class="form-group">
+          <label class="form-label">Price ($)</label>
+          <input type="number" name="price" id="edit-price" class="form-control" step="0.01">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Duration (h)</label>
+          <input type="number" name="duration_hours" id="edit-duration" class="form-control" step="0.5">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rating</label>
+          <input type="number" name="rating" id="edit-rating" class="form-control" step="0.1" max="5">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Instructor</label>
+        <input type="text" name="instructor" id="edit-instructor" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Tags (comma-separated)</label>
+        <input type="text" name="tags" id="edit-tags" class="form-control">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Image URL</label>
+        <input type="url" name="image_url" id="edit-image-url" class="form-control">
+      </div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" class="btn btn-secondary"
+                onclick="document.getElementById('edit-modal').classList.remove('open')">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="submit-edit">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditModal(product) {
+  document.getElementById('edit-title').value = product.title || '';
+  document.getElementById('edit-description').value = product.description || '';
+  document.getElementById('edit-category').value = product.category || '';
+  document.getElementById('edit-level').value = product.level || 'Beginner';
+  document.getElementById('edit-price').value = product.price || '';
+  document.getElementById('edit-duration').value = product.duration_hours || '';
+  document.getElementById('edit-rating').value = product.rating || '';
+  document.getElementById('edit-instructor').value = product.instructor || '';
+  document.getElementById('edit-tags').value = (product.tags || []).join(', ');
+  document.getElementById('edit-image-url').value = product.image_url || '';
+  document.getElementById('edit-product-form').action = '/admin/products/' + product.id + '/edit';
+  document.getElementById('edit-modal').classList.add('open');
+}
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(function(overlay) {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === overlay) overlay.classList.remove('open');
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SmartReco — AI-Powered Learning Platform{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Discover AI/ML courses personalized to your learning journey with SmartReco's behavioral recommendation engine.{% endblock %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/main.css">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- Inject user context for the JS tracker -->
+{% if current_user %}
+<script>
+  window.__USER_ID__ = {{ current_user.id | string | tojson }};
+  // Note: cookie-based auth — tracker uses credentials:include
+</script>
+{% endif %}
+{% block product_context %}{% endblock %}
+
+<!-- Navigation -->
+<nav class="navbar" role="navigation" aria-label="Main navigation">
+  <a href="/" class="navbar-brand" id="nav-brand">
+    <div class="logo-icon">🎯</div>
+    <span>SmartReco</span>
+  </a>
+
+  <ul class="navbar-nav">
+    <li><a href="/" id="nav-browse" class="{% if request.url.path == '/' %}active{% endif %}">🔍 Browse</a></li>
+    {% if current_user %}
+      <li>
+        <a href="/recommendations" id="nav-recs"
+           class="{% if request.url.path == '/recommendations' %}active{% endif %}">
+          ✨ My Recs <span class="nav-badge">AI</span>
+        </a>
+      </li>
+      {% if current_user.role == 'admin' %}
+        <li><a href="/admin/products" id="nav-admin"
+               class="{% if '/admin' in request.url.path %}active{% endif %}">⚙️ Admin</a></li>
+      {% endif %}
+      <li>
+        <a href="/auth/logout" id="nav-logout" class="btn btn-secondary btn-sm" style="margin-left:8px;">
+          👋 Logout
+        </a>
+      </li>
+    {% else %}
+      <li><a href="/auth/login" id="nav-login" class="btn btn-secondary btn-sm">Login</a></li>
+      <li><a href="/auth/register" id="nav-register" class="btn btn-primary btn-sm">Get Started</a></li>
+    {% endif %}
+  </ul>
+</nav>
+
+<!-- Main Content -->
+<main>
+  {% block content %}
+  {% if error_404 %}
+  <div class="container" style="text-align:center;padding:80px 20px;">
+    <div style="font-size:64px;margin-bottom:16px;">🔍</div>
+    <h1 style="font-size:32px;margin-bottom:8px;">Page Not Found</h1>
+    <p style="color:var(--text-muted);margin-bottom:24px;">The page you're looking for doesn't exist.</p>
+    <a href="/" class="btn btn-primary">Back to Browse</a>
+  </div>
+  {% endif %}
+  {% endblock %}
+</main>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Event Tracker -->
+{% if current_user %}
+<script src="/static/js/tracker.js"></script>
+{% endif %}
+
+<!-- Toast utility -->
+<script>
+function showToast(message, type) {
+  var c = document.getElementById('toast-container');
+  var t = document.createElement('div');
+  t.className = 'toast ' + (type || '');
+  t.innerHTML = (type === 'success' ? '✅ ' : type === 'error' ? '❌ ' : 'ℹ️ ') + message;
+  c.appendChild(t);
+  setTimeout(function() { t.remove(); }, 4000);
+}
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>
